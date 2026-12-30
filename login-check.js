@@ -11,52 +11,53 @@ const { chromium } = require('playwright');
 
   try {
     await page.goto('https://rbcswat.healthkp.gov.pk/', { waitUntil: 'domcontentloaded' });
-
     const user = page.locator('#username');
     const pass = page.locator('#password');
 
-    if (await user.isVisible().catch(() => false)) {
-      await user.fill(username);
-      await pass.fill(password);
-
-      const submit = page.locator('button.submit:visible');
-      if (await submit.count() !== 1) {
-        throw new Error('Could not uniquely identify the Sign In button.');
-      }
-
-      // The padlock is a decorative child of the Sign In button. Do not wait
-      // for it to disappear. Click the button's text-side area so the child
-      // icon does not become the click target.
-      const bounds = await submit.boundingBox();
-      if (!bounds || bounds.width < 80 || bounds.height < 25) {
-        throw new Error('The Sign In button is not visibly available.');
-      }
-      await submit.click({
-        position: { x: Math.max(10, bounds.width * 0.78), y: bounds.height / 2 },
-        timeout: 15000
-      });
-
-      // Wait for the login form to disappear or for a portal response.
-      await Promise.race([
-        user.waitFor({ state: 'hidden', timeout: 15000 }).catch(() => null),
-        page.waitForLoadState('domcontentloaded', { timeout: 15000 }).catch(() => null)
-      ]);
-      await page.waitForTimeout(1500);
+    if (!(await user.isVisible().catch(() => false))) {
+      console.log('Login form is not visible; checking whether an authenticated page loaded.');
+      console.log('Current URL:', page.url());
+      return;
     }
 
-    if (await user.isVisible().catch(() => false)) {
-      const bodyText = (await page.locator('body').innerText().catch(() => '')).toLowerCase();
-      if (/captcha|verification|security challenge|too many attempts|locked/.test(bodyText)) {
-        throw new Error('The portal displayed a security verification or rate-limit message. Complete it manually or contact the portal administrator; automation will not bypass it.');
-      }
-      throw new Error('The login form remains visible after submission. Check the credentials and portal response; no donor actions were performed.');
-    }
+    await user.fill(username);
+    await pass.fill(password);
 
-    console.log('RBC Swat login check passed; credentials were not printed.');
+    const diagnostics = await page.locator('button.submit').evaluate(button => {
+      const lock = button.querySelector('.submit-button-lock-image');
+      const describe = el => {
+        if (!el) return null;
+        const s = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        return {
+          tag: el.tagName,
+          className: typeof el.className === 'string' ? el.className : '',
+          position: s.position,
+          display: s.display,
+          visibility: s.visibility,
+          opacity: s.opacity,
+          pointerEvents: s.pointerEvents,
+          zIndex: s.zIndex,
+          width: Math.round(r.width),
+          height: Math.round(r.height),
+          disabled: el.disabled === true
+        };
+      };
+      return {
+        button: describe(button),
+        lock: describe(lock),
+        lockIsChildOfButton: !!lock && lock.parentElement === button,
+        buttonOuterHtml: button.outerHTML.slice(0, 500)
+      };
+    });
+
+    console.log('Login control diagnostics (no credentials):', JSON.stringify(diagnostics));
+    console.log('Diagnostic-only run: form was filled but NOT submitted. No donor records were accessed.');
+    throw new Error('Diagnostic complete. Inspect the lock element CSS and DOM relationship before selecting a supported login interaction.');
   } finally {
     await browser.close();
   }
 })().catch(error => {
-  console.error('Login check failed:', error.message);
+  console.error('Login check:', error.message);
   process.exit(1);
 });
