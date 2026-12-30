@@ -16,17 +16,17 @@ jobs:
       - name: Verify Node.js and npm are installed
         shell: powershell
         run: |
-          node --version
-          npm --version
+          node.exe --version
+          npm.cmd --version
       - name: Install dependencies
         shell: powershell
-        run: npm ci
+        run: npm.cmd ci
       - name: Install Playwright Chromium
         shell: powershell
-        run: npx playwright install chromium
+        run: npx.cmd playwright install chromium
       - name: Verify RBC Swat credentials
         shell: powershell
         env:
           RBC_LOGIN_ID: ${{ secrets.RBC_LOGIN_ID }}
           RBC_PASSWORD: ${{ secrets.RBC_PASSWORD }}
-        run: node login-check.js
+        run: node.exe login-check.js
