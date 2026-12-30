@@ -1,0 +1,25 @@
+name: RBC Swat login check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  login-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Verify RBC Swat credentials
+        env:
+          RBC_LOGIN_ID: ${{ secrets.RBC_LOGIN_ID }}
+          RBC_PASSWORD: ${{ secrets.RBC_PASSWORD }}
+        run: node login-check.js
