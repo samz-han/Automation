@@ -14,18 +14,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify Node.js and npm are installed
-        shell: powershell
+        shell: cmd
         run: |
           node.exe --version
           npm.cmd --version
       - name: Install dependencies
-        shell: powershell
+        shell: cmd
         run: npm.cmd ci
       - name: Install Playwright Chromium
-        shell: powershell
+        shell: cmd
         run: npx.cmd playwright install chromium
       - name: Verify RBC Swat credentials
-        shell: powershell
+        shell: cmd
         env:
           RBC_LOGIN_ID: ${{ secrets.RBC_LOGIN_ID }}
           RBC_PASSWORD: ${{ secrets.RBC_PASSWORD }}
