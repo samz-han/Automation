@@ -3,27 +3,29 @@ name: RBC Swat login check
 on:
   workflow_dispatch:
 
-# Intentionally manual-only. Do not add pull_request or issue triggers:
-# self-hosted runners must never execute untrusted fork code.
+# Manual-only: never run untrusted pull-request code on this self-hosted machine.
 permissions:
   contents: read
 
 jobs:
   login-check:
-    # Register the Windows machine with the labels: self-hosted, Windows, X64
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
+      - name: Verify Node.js and npm are installed
+        shell: powershell
+        run: |
+          node --version
+          npm --version
       - name: Install dependencies
+        shell: powershell
         run: npm ci
       - name: Install Playwright Chromium
+        shell: powershell
         run: npx playwright install chromium
       - name: Verify RBC Swat credentials
+        shell: powershell
         env:
           RBC_LOGIN_ID: ${{ secrets.RBC_LOGIN_ID }}
           RBC_PASSWORD: ${{ secrets.RBC_PASSWORD }}
