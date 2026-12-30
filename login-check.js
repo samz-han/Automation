@@ -19,26 +19,37 @@ const { chromium } = require('playwright');
       await user.fill(username);
       await pass.fill(password);
 
-      // The portal renders a lock/overlay over its Sign In control.
-      // Wait for the portal to release that overlay; do not click through it.
-      const lockOverlay = page.locator('.submit-button-lock-image');
-      try {
-        await lockOverlay.waitFor({ state: 'hidden', timeout: 30000 });
-      } catch {
-        throw new Error('The portal is still blocking the Sign In button with its lock overlay. This may be a security challenge, rate limit, or portal-side loading issue. Complete any challenge manually or contact the portal administrator; automation will not bypass it.');
-      }
-
       const submit = page.locator('button.submit:visible');
       if (await submit.count() !== 1) {
         throw new Error('Could not uniquely identify the Sign In button.');
       }
-      await submit.click();
-      await page.waitForLoadState('domcontentloaded').catch(() => {});
-      await page.waitForTimeout(2500);
+
+      // The padlock is a decorative child of the Sign In button. Do not wait
+      // for it to disappear. Click the button's text-side area so the child
+      // icon does not become the click target.
+      const bounds = await submit.boundingBox();
+      if (!bounds || bounds.width < 80 || bounds.height < 25) {
+        throw new Error('The Sign In button is not visibly available.');
+      }
+      await submit.click({
+        position: { x: Math.max(10, bounds.width * 0.78), y: bounds.height / 2 },
+        timeout: 15000
+      });
+
+      // Wait for the login form to disappear or for a portal response.
+      await Promise.race([
+        user.waitFor({ state: 'hidden', timeout: 15000 }).catch(() => null),
+        page.waitForLoadState('domcontentloaded', { timeout: 15000 }).catch(() => null)
+      ]);
+      await page.waitForTimeout(1500);
     }
 
     if (await user.isVisible().catch(() => false)) {
-      throw new Error('Login did not complete. Check credentials or resolve any MFA/CAPTCHA challenge manually.');
+      const bodyText = (await page.locator('body').innerText().catch(() => '')).toLowerCase();
+      if (/captcha|verification|security challenge|too many attempts|locked/.test(bodyText)) {
+        throw new Error('The portal displayed a security verification or rate-limit message. Complete it manually or contact the portal administrator; automation will not bypass it.');
+      }
+      throw new Error('The login form remains visible after submission. Check the credentials and portal response; no donor actions were performed.');
     }
 
     console.log('RBC Swat login check passed; credentials were not printed.');
